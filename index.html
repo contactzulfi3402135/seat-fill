@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SeatFill — fill every seat at your next workshop</title>
+<meta name="description" content="Registrations, reminder cascades, cancellations and the waitlist on one seat map, with a live forecast of who actually shows up.">
+<style>
+:root{
+  --burgundy:#4A1220;
+  --burgundy-deep:#380D18;
+  --burgundy-panel:#571A2B;
+  --gold:#D9A441;
+  --gold-soft:#8A6420;
+  --cream:#F7EEDD;
+  --rose:#C99BA6;
+  --rose-dim:#8E6470;
+  --line:#6E2C3E;
+  --serif:Georgia,"Times New Roman",serif;
+  --sans:-apple-system,"Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif;
+  --ease:cubic-bezier(.23,1,.32,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:clip}
+body{background:var(--burgundy-deep);color:var(--cream);font-family:var(--sans);font-size:16px;line-height:1.5;min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+button:active{transform:scale(.97)}
+button:focus-visible,a:focus-visible,input:focus-visible{
+  outline:2px solid var(--gold);outline-offset:2px;
+}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px 56px}
+
+header{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:26px;flex-wrap:wrap;
+  padding:36px 0 24px;border-bottom:1px solid var(--line);
+}
+.brand h1{font-family:var(--serif);font-size:46px;font-weight:700;letter-spacing:-.01em;line-height:1}
+.brand h1 span{color:var(--gold)}
+.brand p{color:var(--rose);font-size:15.5px;max-width:54ch;margin-top:10px}
+.demo-tag{
+  font-size:13px;color:var(--gold);border:1px solid var(--gold-soft);
+  border-radius:999px;padding:5px 14px;white-space:nowrap;
+}
+
+/* layout */
+.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:22px;margin-top:26px;align-items:start}
+.panel{background:var(--burgundy);border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+.panel h2{font-family:var(--serif);font-size:23px;font-weight:700}
+.panel .lede{color:var(--rose);font-size:14.5px;margin-top:4px}
+
+/* seat map */
+.stage{
+  text-align:center;color:var(--rose);font-size:13px;padding:9px;margin:18px 0 16px;
+  border:1px solid var(--line);border-radius:0 0 60px 60px;background:var(--burgundy-deep);
+}
+.seat-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:7px}
+.seat{
+  aspect-ratio:1;border-radius:7px 7px 3px 3px;border:1.5px solid var(--rose-dim);
+  background:transparent;transition:background-color .45s var(--ease),border-color .45s var(--ease),transform .3s var(--ease);
+}
+.seat.registered{background:var(--rose-dim);border-color:var(--rose-dim)}
+.seat.confirmed{background:var(--gold);border-color:var(--gold)}
+.seat.just-freed{border-color:var(--cream);transform:scale(1.12)}
+.legend{display:flex;gap:22px;flex-wrap:wrap;margin-top:18px;font-size:13.5px;color:var(--rose)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:16px;height:16px;border-radius:5px 5px 2px 2px;display:inline-block}
+.sw.confirmed{background:var(--gold)}
+.sw.registered{background:var(--rose-dim)}
+.sw.empty{border:1.5px solid var(--rose-dim)}
+.map-counts{display:flex;gap:30px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.map-counts .mc-num{font-family:var(--serif);font-size:34px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.map-counts .mc-num.gold{color:var(--gold)}
+.map-counts .mc-lbl{font-size:13px;color:var(--rose)}
+
+/* controls */
+.control{padding:16px 0;border-bottom:1px solid var(--line)}
+.control:last-child{border-bottom:none;padding-bottom:2px}
+.control label{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:15px;gap:12px;margin-bottom:8px}
+.control label output{font-family:var(--serif);font-size:21px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.control input[type="range"]{width:100%;accent-color:var(--gold);height:28px;cursor:pointer}
+.control .note{color:var(--rose);font-size:13px;margin-top:2px}
+.toggles{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+.toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;
+  background:var(--burgundy-deep);border:1px solid var(--line);border-radius:11px;
+  padding:12px 15px;color:var(--cream);font-size:14.5px;
+  transition:border-color .25s var(--ease),transform .15s var(--ease);
+}
+.toggle:hover{border-color:var(--gold-soft)}
+.toggle .t-main b{display:block;font-size:15px}
+.toggle .t-main span{color:var(--rose);font-size:13px}
+.switch{
+  flex:none;width:48px;height:27px;border-radius:999px;background:var(--burgundy-panel);
+  border:1px solid var(--line);position:relative;transition:background-color .3s var(--ease);
+}
+.switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;
+  background:var(--rose);transition:transform .3s var(--ease),background-color .3s var(--ease);
+}
+.toggle[aria-pressed="true"] .switch{background:var(--gold)}
+.toggle[aria-pressed="true"] .switch::after{transform:translateX(21px);background:var(--burgundy-deep)}
+.btn{
+  border:none;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700;width:100%;
+  transition:background-color .25s var(--ease),color .25s var(--ease),opacity .25s var(--ease),transform .15s var(--ease);
+}
+.btn-gold{background:var(--gold);color:#2E1D04}
+.btn-gold:hover{background:#E5B556}
+.btn-outline{background:none;border:1px solid var(--gold-soft);color:var(--gold)}
+.btn-outline:hover{border-color:var(--gold)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* forecast + waitlist */
+.forecast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:13px;overflow:hidden;margin-top:18px}
+.forecast div{background:var(--burgundy-deep);padding:16px 18px;min-width:0}
+.forecast .f-num{font-family:var(--serif);font-size:36px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.forecast .f-num.gold{color:var(--gold)}
+.forecast .f-lbl{font-size:13px;color:var(--rose);margin-top:3px}
+.waitlist{list-style:none;margin-top:8px}
+.waitlist li{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:11px 0;border-bottom:1px solid var(--line);font-size:15px;
+}
+.waitlist li:last-child{border-bottom:none}
+.waitlist .w-pos{font-family:var(--serif);color:var(--gold);font-weight:700;margin-right:10px}
+.waitlist .w-when{color:var(--rose);font-size:13px}
+.promote-btn{
+  background:none;border:1px solid var(--gold-soft);color:var(--gold);border-radius:8px;
+  padding:7px 14px;font-size:13.5px;font-weight:700;white-space:nowrap;
+  transition:background-color .25s var(--ease),color .25s var(--ease),transform .15s var(--ease);
+}
+.promote-btn:hover{background:var(--gold);color:#2E1D04}
+.promote-btn:disabled{opacity:.35;cursor:not-allowed}
+.promote-btn:disabled:hover{background:none;color:var(--gold)}
+.wait-empty{color:var(--rose);font-size:14.5px;padding:14px 0 4px}
+
+footer{
+  margin-top:36px;padding-top:22px;border-top:1px solid var(--line);
+  display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--rose);font-size:14.5px;
+}
+footer .price{color:var(--cream);font-weight:700;font-size:16px}
+footer .price span{color:var(--gold)}
+
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);
+  background:var(--cream);color:var(--burgundy-deep);font-weight:700;font-size:15px;
+  padding:13px 22px;border-radius:999px;opacity:0;pointer-events:none;z-index:20;
+  transition:transform .4s var(--ease),opacity .4s var(--ease);max-width:92vw;text-align:center;
+}
+.toast.on{transform:translate(-50%,0);opacity:1}
+
+@media (max-width:980px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .wrap{padding:0 16px 44px}
+  .brand h1{font-size:35px}
+  .seat-grid{gap:5px}
+  .forecast{grid-template-columns:minmax(0,1fr)}
+  .forecast .f-num{font-size:30px}
+  .panel{padding:18px 16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>Seat<span>Fill</span></h1>
+      <p>A full registration list is not a full room. SeatFill runs the reminders, absorbs cancellations from the waitlist, and forecasts who actually walks in.</p>
+    </div>
+    <span class="demo-tag">Concept demo — simulated data</span>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-label="Seat map">
+      <h2>Founders' pricing workshop</h2>
+      <p class="lede">60 seats. Gold seats confirmed their reminder; muted seats registered but have not confirmed yet.</p>
+      <div class="stage">Stage / screen</div>
+      <div class="seat-grid" id="seatGrid" role="img" aria-label="Seat map"></div>
+      <div class="legend">
+        <span><i class="sw confirmed"></i>Confirmed</span>
+        <span><i class="sw registered"></i>Registered, not confirmed</span>
+        <span><i class="sw empty"></i>Empty</span>
+      </div>
+      <div class="map-counts">
+        <div><div class="mc-num gold" id="mcConfirmed">0</div><div class="mc-lbl">Confirmed seats</div></div>
+        <div><div class="mc-num" id="mcRegistered">0</div><div class="mc-lbl">Registered, unconfirmed</div></div>
+        <div><div class="mc-num" id="mcEmpty">60</div><div class="mc-lbl">Empty seats</div></div>
+      </div>
+    </section>
+
+    <div>
+      <section class="panel" aria-label="Controls">
+        <h2>Run the fill</h2>
+        <div class="control">
+          <label for="regCount">Registrations <output id="regOut"></output></label>
+          <input type="range" id="regCount" min="0" max="60" step="1" value="44">
+          <p class="note">Slide to match sign-ups so far. Seats past capacity join the waitlist.</p>
+        </div>
+        <div class="control">
+          <label>Reminder cascade</label>
+          <div class="toggles" id="toggles"></div>
+          <p class="note" id="cascadeNote" style="margin-top:10px"></p>
+        </div>
+        <div class="control">
+          <button class="btn btn-outline" id="cancelBtn">Simulate cancellations</button>
+          <p class="note" style="margin-top:9px">Frees 3–6 seats at random, the way the week before an event usually goes. Promote from the waitlist to refill them.</p>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top:22px" aria-label="Forecast and waitlist">
+        <h2>Show-up forecast</h2>
+        <p class="lede" id="forecastLede"></p>
+        <div class="forecast">
+          <div><div class="f-num gold" id="fExpected">—</div><div class="f-lbl">Expected attendees</div></div>
+          <div><div class="f-num" id="fEmpty">—</div><div class="f-lbl">Seats likely empty</div></div>
+          <div><div class="f-num" id="fRevenue">—</div><div class="f-lbl">Revenue at $79 a ticket</div></div>
+        </div>
+        <h2 style="margin-top:24px;font-size:20px">Waitlist</h2>
+        <ul class="waitlist" id="waitlist"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>For workshop hosts, webinar teams and small venues that would rather sell the seat twice than stare at it empty.</p>
+    <p class="price">Websites <span>from $350</span></p>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+var CAPACITY = 60;
+var TICKET = 79;
+var registrations = 44;
+var reminders = [
+  {id:"d7", title:"7 days before — email", desc:"Agenda, venue notes, add-to-calendar link", lift:6, on:true},
+  {id:"d1", title:"1 day before — email + SMS", desc:"“Still coming?” one-tap confirm button", lift:11, on:true},
+  {id:"h1", title:"1 hour before — SMS", desc:"Door time, parking, reply if you cannot make it", lift:8, on:false}
+];
+var BASE_SHOWUP = 52; /* percent who show with no reminders at all */
+var waitlist = [
+  {name:"M. Castellanos", when:"Joined 2 days ago"},
+  {name:"J. Whitaker", when:"Joined 2 days ago"},
+  {name:"S. Adeyemi", when:"Joined yesterday"},
+  {name:"R. Novak", when:"Joined yesterday"},
+  {name:"T. Lindgren", when:"Joined 4 hours ago"},
+  {name:"P. Raman", when:"Joined 1 hour ago"}
+];
+var freedFlash = [];
+
+var seatGrid = document.getElementById("seatGrid");
+var toastEl = document.getElementById("toast");
+var toastTimer = null;
+
+function money(n){ return "$" + n.toLocaleString("en-US"); }
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.classList.remove("on"); }, 3400);
+}
+function showUpRate(){
+  var rate = BASE_SHOWUP;
+  reminders.forEach(function(r){ if (r.on) rate += r.lift; });
+  return Math.min(94, rate);
+}
+function confirmedCount(){
+  /* confirmed = the share of registrations the cascade has locked in */
+  var confirmShare = 0.35 + (showUpRate() - BASE_SHOWUP) / 100 * 1.4;
+  return Math.min(registrations, Math.round(registrations * Math.min(0.92, confirmShare)));
+}
+
+function renderSeats(){
+  var confirmed = confirmedCount();
+  seatGrid.innerHTML = "";
+  for (var i = 0; i < CAPACITY; i++){
+    var s = document.createElement("div");
+    s.className = "seat" +
+      (i < confirmed ? " confirmed" :
+       i < registrations ? " registered" : "") +
+      (freedFlash.indexOf(i) !== -1 ? " just-freed" : "");
+    seatGrid.appendChild(s);
+  }
+  seatGrid.setAttribute("aria-label",
+    "Seat map: " + confirmed + " confirmed, " + (registrations - confirmed) +
+    " registered but unconfirmed, " + (CAPACITY - registrations) + " empty, out of " + CAPACITY + " seats.");
+  document.getElementById("mcConfirmed").textContent = confirmed;
+  document.getElementById("mcRegistered").textContent = registrations - confirmed;
+  document.getElementById("mcEmpty").textContent = CAPACITY - registrations;
+  document.getElementById("regOut").textContent = registrations + " / " + CAPACITY;
+  renderForecast();
+  renderWaitlist();
+}
+
+function renderForecast(){
+  var rate = showUpRate();
+  var expected = Math.round(registrations * rate / 100);
+  document.getElementById("fExpected").textContent = expected;
+  document.getElementById("fEmpty").textContent = CAPACITY - expected;
+  document.getElementById("fRevenue").textContent = money(expected * TICKET);
+  document.getElementById("forecastLede").textContent =
+    "With the current cascade, about " + rate + "% of registrants show up. " +
+    (registrations === 0
+      ? "Add some registrations to see the forecast move."
+      : expected >= CAPACITY - 4
+        ? "That is a full room — consider a bigger venue or a second date."
+        : "Every reminder you switch on pulls this number up.");
+  var active = reminders.filter(function(r){ return r.on; }).length;
+  document.getElementById("cascadeNote").textContent =
+    active === 0
+      ? "No reminders: expect roughly " + BASE_SHOWUP + "% to show. Free events without reminders lose about half the room."
+      : active + " of 3 reminders on — show-up rate " + rate + "%, up from " + BASE_SHOWUP + "% with none.";
+}
+
+function renderToggles(){
+  var box = document.getElementById("toggles");
+  box.innerHTML = "";
+  reminders.forEach(function(r){
+    var b = document.createElement("button");
+    b.className = "toggle";
+    b.setAttribute("aria-pressed", r.on ? "true" : "false");
+    b.innerHTML = '<span class="t-main"><b>' + r.title + '</b><span>' + r.desc +
+      ' · +' + r.lift + '% show-up</span></span><span class="switch" aria-hidden="true"></span>';
+    b.addEventListener("click", function(){
+      r.on = !r.on;
+      renderToggles();
+      renderSeats();
+      toast(r.title + (r.on ? " switched on. Show-up forecast is now " : " switched off. Show-up forecast is now ") + showUpRate() + "%.");
+    });
+    box.appendChild(b);
+  });
+}
+
+function renderWaitlist(){
+  var list = document.getElementById("waitlist");
+  list.innerHTML = "";
+  if (waitlist.length === 0){
+    list.innerHTML = '<li class="wait-empty">Waitlist is empty. New sign-ups past 60 will queue here in order.</li>';
+    return;
+  }
+  var seatsFree = CAPACITY - registrations;
+  waitlist.forEach(function(w, i){
+    var li = document.createElement("li");
+    li.innerHTML = '<span><span class="w-pos">' + (i + 1) + '</span>' + w.name +
+      ' <span class="w-when">' + w.when + '</span></span>' +
+      '<button class="promote-btn" ' + (seatsFree <= 0 ? "disabled" : "") + '>Promote to seat</button>';
+    li.querySelector(".promote-btn").addEventListener("click", function(){
+      if (registrations >= CAPACITY) return;
+      waitlist.splice(i, 1);
+      registrations += 1;
+      document.getElementById("regCount").value = registrations;
+      renderSeats();
+      toast(w.name + " promoted from the waitlist. Confirmation and reminders are queued.");
+    });
+    list.appendChild(li);
+  });
+}
+
+document.getElementById("regCount").addEventListener("input", function(e){
+  registrations = parseInt(e.target.value, 10);
+  freedFlash = [];
+  renderSeats();
+});
+
+document.getElementById("cancelBtn").addEventListener("click", function(){
+  if (registrations === 0){
+    toast("No registrations to cancel. Slide registrations up first.");
+    return;
+  }
+  var n = Math.min(registrations, 3 + Math.floor(Math.random() * 4));
+  registrations -= n;
+  document.getElementById("regCount").value = registrations;
+  freedFlash = [];
+  for (var i = 0; i < n; i++) freedFlash.push(registrations + i);
+  renderSeats();
+  setTimeout(function(){ freedFlash = []; renderSeats(); }, 1600);
+  toast(n + " cancellations just came in. " + (CAPACITY - registrations) +
+    " seats are open — promote from the waitlist to refill them.");
+});
+
+renderToggles();
+renderSeats();
+</script>
+</body>
+</html>
